@@ -1,0 +1,56 @@
+name: Build MultiSpace iPhone 12 IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test-ios:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Run unit tests on iPhone Simulator
+        run: |
+          SIM_ID=$(xcrun simctl list devices available | grep -E "iPhone (12|15|16)" | head -n 1 | grep -oE "[A-F0-9-]{36}")
+          echo "Using Simulator UDID: $SIM_ID"
+          xcodebuild test \
+            -project MultiSpace.xcodeproj \
+            -scheme MultiSpace \
+            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build arm64 Release app for iPhone 12 (iOS 17+)
+        run: |
+          xcodebuild build \
+            -project MultiSpace.xcodeproj \
+            -scheme MultiSpace \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package unsigned .ipa for AltStore / SideStore / Sideloadly
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/MultiSpace.app Payload/
+          zip -r MultiSpace-iPhone12-unsigned.ipa Payload
+          ls -lh MultiSpace-iPhone12-unsigned.ipa
+
+      - name: Upload MultiSpace iPhone 12 IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MultiSpace-iPhone12-IPA
+          path: MultiSpace-iPhone12-unsigned.ipa
