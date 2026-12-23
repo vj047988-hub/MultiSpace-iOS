@@ -1,0 +1,36 @@
+workflows:
+  multispace-iphone12-ipa:
+    name: MultiSpace iPhone 12 IPA (Sem Fila)
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Instalar XcodeGen e gerar projeto Xcode
+        script: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Compilar MultiSpace (arm64 Release para iPhone 12 / iOS 17+)
+        script: |
+          xcodebuild build \
+            -project MultiSpace.xcodeproj \
+            -scheme MultiSpace \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Empacotar MultiSpace-iPhone12-unsigned.ipa
+        script: |
+          rm -rf Payload MultiSpace-iPhone12-unsigned.ipa
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/MultiSpace.app Payload/
+          zip -r MultiSpace-iPhone12-unsigned.ipa Payload
+          ls -lh MultiSpace-iPhone12-unsigned.ipa
+
+    artifacts:
+      - MultiSpace-iPhone12-unsigned.ipa
